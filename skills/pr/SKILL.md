@@ -1,7 +1,7 @@
 ---
 name: pr
 description: Open the pull request for a ticket once the independent review has approved the exact change - push the feature branch and create the PR with a full summary. Never merges.
-argument-hint: <ticket key>
+argument-hint: "<ticket key>"
 disable-model-invocation: true
 ---
 

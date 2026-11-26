@@ -1,0 +1,35 @@
+# Changelog
+
+Notable changes to the plugin. Versions follow [semantic versioning](https://semver.org/); until 1.0, minor versions may change behaviour.
+
+## 0.1.0
+
+First release.
+
+### Personas
+
+- `architect`, `engineer`, `reviewer` and `sentinel`, each with its own tool restrictions, preloaded standards and a fixed status line the coordinator acts on.
+
+### Commands
+
+- `/crew:deliver` for the full ticket-to-pull-request pipeline, and `/crew:design`, `/crew:implement`, `/crew:review`, `/crew:pr` for single phases.
+- `/crew:safeguard` to scan and triage, `/crew:audit` for a read-only audit of a live environment.
+- `/crew:status` and `/crew:init`.
+
+### Guardrails
+
+- One `PreToolUse` guard applying per-persona rules to shell commands, file writes, reads and external tool calls. It fails closed.
+- Secrets blocked in files, commands, prompts and external tool calls; command output redacted; secret-bearing files protected.
+- Cloud commands classified (read, plan, data, secret, access, change, destroy) for AWS, Kubernetes, Helm, Terraform, OpenTofu, Terragrunt, GCP, Azure, Pulumi and CDK; optional enforcement of read-only profiles and kube contexts.
+- Git and GitHub protections: protected branches, force pushes, hook bypasses, merges and approvals.
+- File ownership per persona, and two content-bound gates: design approval and review approval.
+
+### Scanning
+
+- Built-in rules for secrets, Terraform, Kubernetes, Docker and GitHub Actions; optional gitleaks, trivy and checkov; optional live AWS posture checks.
+- Fingerprinted findings with a baseline that needs a reason and an expiry.
+- Interval scanning through a session monitor, a commit hook, a scheduled CI workflow and a local scheduler.
+
+### Runtime
+
+- The `crew` CLI: ticket intake for Jira and GitHub, work-item state, quality gates, Terraform plan summaries, scans, audits, project setup and diagnostics. Python 3.8+, standard library only.

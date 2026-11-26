@@ -1,7 +1,7 @@
 ---
 name: audit
 description: Read-only security audit of a live environment - IAM roles, trust and permissions, security groups and open ports, S3 bucket access, networking and public exposure, logging - traced back to the infrastructure code, with a prioritised report and fixes.
-argument-hint: <environment name | aws profile> [region] [focus: identity|network|storage|kubernetes]
+argument-hint: "<environment or aws profile> [region] [identity|network|storage|kubernetes]"
 disable-model-invocation: true
 ---
 

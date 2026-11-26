@@ -124,4 +124,4 @@ Work-item state is derived from files, and approvals are bound to content hashes
 - **Another gate** - a function in `gates.py` returning `pass`, `fail`, `warn` or `skip` with the reason. For a project-specific check, use `qualityGates.extra` instead.
 - **Another secret shape** - a `Rule` in `secrets.py` with a test for a match and for the nearest non-match.
 
-Every extension follows the repository rules in [CLAUDE.md](../CLAUDE.md): project-agnostic, standard library only, tested in both directions.
+Every extension follows the repository rules in [CONTRIBUTING.md](../CONTRIBUTING.md): project-agnostic, standard library only, tested in both directions.

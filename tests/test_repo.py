@@ -80,6 +80,27 @@ class StructureTests(unittest.TestCase):
         for name in WORKFLOW_SKILLS:
             self.assertTrue(os.path.isdir(os.path.join(skills_dir, name)), name)
 
+    def test_frontmatter_is_strict_yaml(self):
+        """Claude Code is lenient; other tooling is not. Keep every definition parseable by a strict YAML reader."""
+        paths = [os.path.join(ROOT, "agents", n) for n in os.listdir(os.path.join(ROOT, "agents"))]
+        paths += [os.path.join(ROOT, "skills", n, "SKILL.md") for n in os.listdir(os.path.join(ROOT, "skills"))]
+        for path in paths:
+            head = re.match(r"^---\n(.*?)\n---\n", read(path), re.S).group(1)
+            for line in head.split("\n"):
+                match = re.match(r"^([A-Za-z-]+):\s*(.*)$", line)
+                if not match or not match.group(2):
+                    continue
+                value = match.group(2)
+                if value[0] in "\"'":
+                    self.assertEqual(value[0], value[-1], "%s: unbalanced quotes in %s" % (path, match.group(1)))
+                    continue
+                self.assertNotRegex(value, r": | #|^[\[\]{}>|*&!%@`]", "%s: quote the value of %s" % (path, match.group(1)))
+            try:
+                import yaml  # optional: a real parser when the machine has one
+            except ImportError:
+                continue
+            self.assertIsInstance(yaml.safe_load(head), dict, path)
+
     def test_orchestration_uses_the_personas_status_values(self):
         deliver = read(ROOT, "skills", "deliver", "SKILL.md")
         for status in ("NEEDS_INPUT", "READY_FOR_APPROVAL", "READY_FOR_REVIEW", "NEEDS_ARCHITECT", "CHANGES_REQUESTED", "APPROVE", "PR_CREATED", "BLOCKED"):
@@ -96,8 +117,16 @@ class StructureTests(unittest.TestCase):
                 for key in keys:
                     self.assertIn("`%s`" % key, doc, "%s.%s is not documented" % (section, key))
 
+    def test_readme_describes_every_persona_command_and_skill(self):
+        readme = read(ROOT, "README.md")
+        for persona in PERSONAS:
+            self.assertIn("### %s" % persona.capitalize(), readme, persona)
+        for name in sorted(os.listdir(os.path.join(ROOT, "skills"))):
+            needle = "`/crew:%s" % name if name in WORKFLOW_SKILLS else "| `%s` |" % name
+            self.assertIn(needle, readme, "README does not mention %s" % name)
+
     def test_docs_link_to_files_that_exist(self):
-        for name in ("README.md", "CLAUDE.md", "docs/architecture.md", "docs/workflow.md", "docs/personas.md", "docs/safeguards.md", "docs/configuration.md"):
+        for name in ("README.md", "CONTRIBUTING.md", "docs/architecture.md", "docs/workflow.md", "docs/personas.md", "docs/safeguards.md", "docs/configuration.md"):
             base = os.path.dirname(os.path.join(ROOT, name))
             for target in re.findall(r"\]\((?!https?://|#)([^)#]+)", read(ROOT, name)):
                 self.assertTrue(os.path.exists(os.path.normpath(os.path.join(base, target))), "%s links to a missing path: %s" % (name, target))

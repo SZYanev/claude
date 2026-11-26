@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Engineer phase only - implement an approved plan on a feature branch with tests, quality gates and a reviewed Terraform plan, or address the findings of a review round.
-argument-hint: <ticket key> [fix]
+argument-hint: "<ticket key> [fix]"
 disable-model-invocation: true
 ---
 

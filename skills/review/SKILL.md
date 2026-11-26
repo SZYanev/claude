@@ -1,7 +1,7 @@
 ---
 name: review
 description: Reviewer phase only - an independent final review of a ticket's branch against its approved design and plan (conformance, correctness, own verification, regressions, infrastructure change, security, environments), or a post-deploy verification of the environment.
-argument-hint: <ticket key> [post-deploy]
+argument-hint: "<ticket key> [post-deploy]"
 disable-model-invocation: true
 ---
 

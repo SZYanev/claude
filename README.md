@@ -1,128 +1,190 @@
+<p align="center">
+  <img src=".claude-plugin/icon.png" width="96" alt="crew">
+</p>
+
 # crew
 
-A Claude Code plugin that turns a ticket into a reviewed pull request with a small delivery crew - an **architect**, an **engineer** and an independent **reviewer** - and wraps the whole thing in guardrails that keep credentials, over-permissive roles and exposed environments out of your repositories.
+A Claude Code plugin for teams that ship infrastructure and backend work through tickets and pull requests.
 
-It is project-agnostic. Install it once; every repository keeps its own configuration, work items and reports in its own `.crew/` directory, and one session can move between repositories without carrying rules from one into another.
+You give it a ticket. An architect designs the change, an engineer builds it on a branch, and a separate reviewer checks the result before a pull request is opened. A guard watches every tool call along the way, so nobody on that crew can apply infrastructure, merge, push to `main`, or read and write secrets.
+
+It isn't tied to any one project. Install it once, run `/crew:init` in a repository, and that repository keeps its own settings, work items and reports in a `.crew/` folder. A session that moves between repositories picks up each one's rules as it goes.
 
 ```mermaid
 flowchart LR
-  T([Ticket<br/>Jira / GitHub]) --> A[Architect<br/>read-only cloud]
-  A -->|design, ADRs,<br/>diagrams, plan| G1{{Human approves<br/>the design}}
-  G1 --> E[Engineer<br/>feature branch]
-  E -->|code, tests,<br/>gates, tf plan| R[Reviewer<br/>independent]
+  T([Ticket]) --> A[Architect]
+  A -->|design + plan| G1{{You approve}}
+  G1 --> E[Engineer]
+  E -->|branch, tests, plan| R[Reviewer]
   R -->|changes requested| E
-  R -->|approved| G2{{Human confirms}}
+  R -->|approved| G2{{You confirm}}
   G2 --> PR([Pull request])
-  PR --> H{{Humans review,<br/>merge, deploy}}
-  S[[Guard hooks + safeguard scans]] -.-> A & E & R
 ```
 
-## What you get
+## Why it exists
 
-| | |
+Letting one agent design, write and "review" its own change gives you a fast way to produce unreviewed code. Splitting the work into roles only helps if the roles are real: the reviewer must not have seen the author's reasoning, the architect must not be able to quietly edit code, and nobody should be one command away from production.
+
+So the split here is enforced, not suggested. Each persona runs in its own context with its own permissions, hand-offs happen through files that have exactly one owner, and the two decisions that matter most stay with a person.
+
+## The personas
+
+Four agents. Each is defined as much by what it can't do as by what it does.
+
+### Architect
+
+Reads the ticket, the repository and the live cloud configuration, then writes down what should be built and why. It is expected to push back: question the ticket, propose the smallest thing that works, compare real alternatives, and attack its own design before handing it over. If something important is unclear, it asks instead of guessing.
+
+- **Produces:** a discovery note (current state, with evidence), a design with diagrams, a threat and cost assessment, an implementation plan, and ADRs for decisions that are expensive to reverse.
+- **Cannot:** edit code, change anything in git, or do more than read cloud configuration. No data, no secret values, no shells into workloads.
+
+### Engineer
+
+Implements the approved plan on a feature branch, one task at a time: change, test, verify, read its own diff, commit. Before handing off it runs the quality gates and summarises the Terraform plan. If the plan turns out not to fit reality, it stops and says so rather than redesigning on its own.
+
+- **Produces:** commits on a ticket branch, tests, an implementation log, and eventually the pull request.
+- **Cannot:** start before the design is approved, apply or deploy anything, merge, push to a protected branch, skip a check, or open the pull request before the review approves that exact change.
+
+### Reviewer
+
+The last check before a person sees the pull request. It starts fresh every round and never sees the engineer's conversation, only the documents and the diff. It treats the engineer's summary as a list of claims and re-runs the checks itself.
+
+- **Checks:** does the change match the approved design, is it correct, do the gates pass in its own run, did anything else break, is the infrastructure change what was planned, are the environments healthy.
+- **Cannot:** edit anything. A problem becomes a finding with evidence and a required fix, and goes back to the engineer.
+
+### Sentinel
+
+The security role. It runs the scanners, reads the code around each finding, and sorts real exposure from noise. It also audits live environments.
+
+- **Produces:** a triage report with fixes in priority order. Rotating a leaked credential always comes first.
+- **Cannot:** fix anything, test whether a found credential works, or accept a finding. Accepting is a human decision.
+
+## Commands
+
+These are what you type. Each one makes your session the coordinator and hands the real work to the right persona.
+
+| Command | What it does |
 |---|---|
-| **Personas** | `architect` designs and never edits code or infrastructure. `engineer` implements an approved plan on a branch and never applies or merges. `reviewer` verifies independently and never fixes. `sentinel` triages security findings. |
-| **Workflow commands** | `/crew:deliver <ticket>` runs the whole pipeline; `/crew:design`, `/crew:implement`, `/crew:review`, `/crew:pr` run one phase; `/crew:safeguard`, `/crew:audit <environment>`, `/crew:status`, `/crew:init`. |
-| **Guard hooks** | Every tool call is checked against the caller's role: no secrets written to files, no secret files read, no cloud mutation, no pushes to protected branches, no merges, no bypassed checks. Command output is redacted before the model sees it. |
-| **Human gates** | Two decisions cannot be delegated: approving a design and opening (then merging) a pull request. Approvals are bound to content - change the plan or the code afterwards and they lapse. |
-| **Safeguard scans** | Secrets, Terraform/Kubernetes/Docker exposure, GitHub Actions hardening, tracked secret files, optional live AWS posture - on an interval, in CI, and at commit time. Findings are fingerprinted; accepting one takes a human, a reason and an expiry. |
-| **Environment audits** | `/crew:audit dev` inspects a live environment read-only - roles, trust and permissions, security groups and open ports, bucket access, networking, logging - traces each finding to the code that defines it, and reports what it could not check. |
-| **A `crew` CLI** | The deterministic half: ticket intake, work-item state, quality gates, Terraform plan summaries, scans, project setup. Python standard library only. |
+| `/crew:deliver <ticket>` | The whole pipeline, from ticket to open pull request. Resumes where it left off. |
+| `/crew:design <ticket>` | Architect phase only. Stops for your approval. |
+| `/crew:implement <ticket>` | Engineer phase only, or `fix` to address review findings. |
+| `/crew:review <ticket>` | One independent review round, or `post-deploy` to verify the live environment. |
+| `/crew:pr <ticket>` | Push the branch and open the pull request, once the review has approved. |
+| `/crew:safeguard` | Scan the repository for secrets, exposed infrastructure and unsafe pipelines, then triage. |
+| `/crew:audit <environment>` | Read-only security audit of a live environment: roles and permissions, security groups and ports, bucket access, networking. |
+| `/crew:status` | Where each ticket stands, and whether the guardrails are healthy. |
+| `/crew:init` | Set the plugin up in the current repository. |
 
-## Install
+A ticket can be a Jira key (`PROJ-123`), a GitHub issue (`#45`) or a URL.
+
+## What the personas know
+
+The personas load these when they start. They are the standards the work is held to, and they are plain Markdown, so you can read and change them.
+
+| Skill | What it covers | Used by |
+|---|---|---|
+| `guardrails` | The rules nobody on the crew may break: secrets, cloud access, git, human decisions, honest reporting | everyone |
+| `ticket-intake` | Reading a ticket critically: is it ready, what is missing, what must be asked | architect |
+| `cloud-discovery` | Inspecting a system read-only and citing evidence, with command cookbooks for AWS, Kubernetes and Terraform | architect, reviewer, sentinel |
+| `architecture-standards` | How to write a design that can be built and checked: options, ADRs, diagrams, failure and cost questions | architect |
+| `engineering-standards` | Branching, small commits, testing, self-review, Terraform and pipeline practice | engineer |
+| `security-baseline` | The security bar for designs and code, plus runbooks for a leaked credential and for auditing an environment | everyone |
+| `cost-optimization` | Estimating what a change costs and what drives the bill | architect, engineer, reviewer |
+| `review-protocol` | The review method: conformance, verification, regressions, severity, verdict | reviewer |
+
+## Guardrails
+
+One hook inspects every shell command, file write, file read and external tool call, and decides based on who is asking.
+
+- **Secrets stay out.** Writing a credential into a file is blocked. So is reading `.env` files, keys, state files and kubeconfigs, and commands that print secret values. Command output is redacted before the model sees it, and a prompt with a pasted token is not sent.
+- **Cloud is read-only for the crew.** Commands are classified as read, plan, change or destroy. Personas get the first two. Point the plugin at a read-only profile and it refuses any persona command that doesn't use it.
+- **Git stays reviewable.** No pushes to protected branches, no plain force pushes, no `--no-verify`, no merging or approving pull requests.
+- **Two decisions are yours.** Approving a design and opening the pull request. An approval is tied to the content it approved: edit the plan or the code afterwards and it no longer counts.
+- **Scans run without being asked.** While you work, at commit time, and on a schedule in CI. A finding is closed by fixing it; accepting one takes a person, a written reason and an expiry date.
+
+If the guard itself fails to run, the tool call is blocked rather than waved through.
+
+## Getting started
+
+You need Python 3.8+, git and the GitHub CLI. Everything else (terraform, tflint, trivy, gitleaks, shellcheck, actionlint and so on) is used when it's installed and reported as skipped when it isn't.
 
 ```text
 /plugin marketplace add SZYanev/claude
 /plugin install crew@crew-marketplace
 ```
 
-Then, once per repository:
+Then, in each repository you want to use it in:
 
 ```text
 /crew:init
 ```
 
-which writes `.crew/config.json`, adds secret and state patterns to `.gitignore`, and optionally installs a commit-time secret scan, a scheduled CI scan and recommended Claude Code settings. `crew doctor` tells you what is still missing.
+That writes `.crew/config.json`, adds secret and state patterns to `.gitignore`, and offers a commit-time secret scan and a scheduled CI scan. Run `crew doctor` afterwards to see what is still missing.
 
-To try it from a checkout without installing: `claude --plugin-dir /path/to/this/repo`.
-
-**Requirements:** Python 3.8+, git, and the GitHub CLI (`gh`). Everything else is optional and detected: terraform, tflint, trivy or checkov, gitleaks, shellcheck, actionlint, zizmor, hadolint, infracost, aws, kubectl.
-
-## Use
+Your first run:
 
 ```text
 /crew:deliver PROJ-123
 ```
 
-1. **Intake** - the ticket is fetched, normalised and checked against a Definition of Ready.
-2. **Design** - the architect inspects the repository and the live cloud configuration read-only, asks you what it cannot determine, and writes `discovery.md`, `design.md` (options, diagrams, threat model, cost, rollout), ADRs and `plan.md`.
-3. **You approve** the design, or send it back.
-4. **Implement** - the engineer works task by task on `type/PROJ-123-slug`: change, test, verify, self-review, commit. Quality gates and a Terraform plan summary run before hand-off.
-5. **Review** - a fresh reviewer checks conformance to the design, reviews the diff, re-runs the gates itself, looks for regressions, audits the plan and checks the environments. Findings go back to the engineer; the loop is capped.
-6. **You confirm**, and the engineer pushes the branch and opens the pull request with a full summary.
-7. **Humans** review, merge and deploy. `/crew:review PROJ-123 post-deploy` verifies the environment afterwards.
-
-Everything is written to `.crew/work/PROJ-123/` and travels with the pull request. `crew status PROJ-123` shows the phase and the next step at any time.
-
-## The guardrails, briefly
-
-- **Least privilege per persona**, enforced by one hook that reads who is calling. The architect cannot write outside the work item; the reviewer cannot edit code; nobody can run `terraform apply`, `kubectl delete`, `gh pr merge`, a force push or `--no-verify`.
-- **Secrets**: blocked when written into a file, a command or an external tool; blocked when pasted into a prompt; redacted from command output; secret-bearing files cannot be read by a persona.
-- **Read-only cloud that is actually read-only**: configure a read-only profile per account (`templates/iam/` has the IAM role) and the guard refuses any persona command that does not select it.
-- **Fail closed**: if the guard cannot run, the tool call is blocked.
-- **Honest about limits**: a hook that reads shell text is a tripwire, not a sandbox. The boundaries that hold are the credentials an agent has, branch protection, and CI. [docs/safeguards.md](docs/safeguards.md) spells out what is enforced where.
+To try it from a checkout without installing: `claude --plugin-dir /path/to/this/repo`.
 
 ## Configuration
 
-`.crew/config.json`, per repository. The parts you will touch first:
+One file per repository. The settings most people touch first:
 
 ```json
 {
   "tracker": { "type": "jira", "jiraBaseUrl": "https://example.atlassian.net" },
-  "git": { "protectedBranches": ["main", "release/*"], "commitFormat": "{type}({ticket}): {summary}" },
-  "cloud": {
-    "readOnlyProfiles": ["nonprod-readonly", "prod-readonly"],
-    "mainSession": "ask"
-  },
+  "git": { "protectedBranches": ["main", "release/*"] },
+  "cloud": { "readOnlyProfiles": ["nonprod-readonly", "prod-readonly"] },
   "environments": [
-    { "name": "dev", "awsProfile": "nonprod-readonly", "region": "eu-central-1",
-      "healthChecks": ["curl -fsS https://dev.example.com/health"] }
-  ],
-  "qualityGates": { "terraformRoots": [{ "dir": "infra", "varFile": "env/dev.tfvars" }] }
+    { "name": "dev", "awsProfile": "nonprod-readonly", "region": "eu-central-1" }
+  ]
 }
 ```
 
-Tracker credentials never go in this file: Jira reads `JIRA_EMAIL` + `JIRA_API_TOKEN` (Cloud) or `JIRA_PAT` (Data Center) from the environment, GitHub uses `gh`. Full reference: [docs/configuration.md](docs/configuration.md).
+Credentials never go in this file. Jira reads `JIRA_EMAIL` and `JIRA_API_TOKEN` (or `JIRA_PAT`) from your environment; GitHub uses your `gh` login. Every key is described in [docs/configuration.md](docs/configuration.md).
 
-## Repository layout
+## Before you rely on it
+
+A few things worth knowing up front.
+
+**The guard is a tripwire, not a sandbox.** It reads commands before they run and catches the direct forms and the usual ways around them. It can't see inside an arbitrary script. What actually holds is the credentials an agent has, so set up the read-only role in [`templates/iam/`](templates/iam/README.md) and keep production write access away from any agent. Protect your default branch on GitHub as well: the plugin's own approval records are there to prevent mistakes, not to stop someone determined.
+
+**It is strongest on AWS, Terraform and GitHub.** Commands for Kubernetes, Helm, GCP, Azure and others are classified too, but the built-in infrastructure rules and the live audit are AWS-first.
+
+**This is version 0.1.** The guard, scanner and workflow logic are covered by a test suite that runs on Python 3.9 and 3.13, and the plugin has been loaded and probed inside Claude Code. It has not yet been through months of real tickets. Expect to tune it; [docs/safeguards.md](docs/safeguards.md) lists exactly what is enforced where and what isn't.
+
+## What's in this repository
 
 ```text
-.claude-plugin/     plugin and marketplace manifests
 agents/             the four personas
-skills/             workflow commands and the knowledge the personas preload
-hooks/hooks.json    hook wiring (guard, redaction, context, notices)
+skills/             the commands and the standards the personas load
+hooks/              wiring for the guard and the other hooks
 monitors/           the in-session interval scan
-bin/crew            CLI entry point
-lib/crew/           runtime: guard, classifier, scanner, tickets, gates, work items
-templates/          work-item documents, project bootstrap files, CI workflow, IAM role
-docs/               how it works, and why
-tests/              the test suite (python3 -m unittest)
+bin/crew, lib/crew  the runtime: guard, scanner, ticket intake, gates
+templates/          document templates, project setup files, CI workflow, IAM role
+docs/               how it works and why
+tests/              the test suite
 ```
+
+The personas and skills are Markdown. Anything that has to behave the same way every time, such as who may do what, what counts as a secret, or what state a ticket is in, lives in the Python runtime, which uses only the standard library.
 
 ## Documentation
 
-- [docs/workflow.md](docs/workflow.md) - the pipeline, the artifacts and the gates
-- [docs/personas.md](docs/personas.md) - what each persona may and may not do
-- [docs/safeguards.md](docs/safeguards.md) - threat model, controls, scans and their limits
-- [docs/configuration.md](docs/configuration.md) - every configuration key, integrations, read-only cloud setup
-- [docs/architecture.md](docs/architecture.md) - how the plugin is built, and the decisions behind it ([docs/adr/](docs/adr/))
-- [CLAUDE.md](CLAUDE.md) - rules for working on this repository
+- [Workflow](docs/workflow.md): the pipeline, the files each persona writes, and the gates
+- [Personas](docs/personas.md): what each one may and may not do, and how that is enforced
+- [Safeguards](docs/safeguards.md): the controls, the scans, the audit, and their limits
+- [Configuration](docs/configuration.md): every setting, tracker and cloud setup
+- [Architecture](docs/architecture.md): how the plugin is built, with the decisions behind it in [docs/adr/](docs/adr/)
+- [Contributing](CONTRIBUTING.md): rules for changing the plugin itself
+- [Changelog](CHANGELOG.md) and [security policy](SECURITY.md)
 
 ## Development
 
 ```bash
-make check        # tests on every available Python, shellcheck, manifest validation, self-scan
-make test
+make check    # tests on every Python found, lint, manifest validation, self-scan
 ```
 
 ## License

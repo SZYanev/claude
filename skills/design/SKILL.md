@@ -1,7 +1,7 @@
 ---
 name: design
 description: Architect phase only - turn a ticket into a verified design, ADRs, diagrams and an implementation plan, then stop for human approval.
-argument-hint: <ticket key, issue number or ticket URL> [constraints or feedback]
+argument-hint: "<ticket key, issue number or ticket URL> [constraints or feedback]"
 disable-model-invocation: true
 ---
 

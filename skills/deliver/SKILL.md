@@ -1,7 +1,7 @@
 ---
 name: deliver
 description: Run the full crew pipeline for one ticket - intake, architecture design, human approval, implementation, independent review with a fix loop, and the pull request.
-argument-hint: <ticket key, issue number or ticket URL> [extra instructions]
+argument-hint: "<ticket key, issue number or ticket URL> [extra instructions]"
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
-# Working on the crew plugin
+# Contributing to crew
 
-This repository **is** the plugin. Changes here change how agents behave in every project that installs it, so the bar is the one the plugin sets for others.
+This repository **is** the plugin. A change here changes how agents behave in every project that installs it, so the bar is the one the plugin sets for others. These rules apply to people and to AI assistants alike; Claude Code loads them through `.claude/CLAUDE.md`.
 
 ## What this is
 
