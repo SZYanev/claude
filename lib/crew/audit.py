@@ -97,7 +97,7 @@ def _days_since(timestamp: Any) -> Optional[int]:
         then = datetime.datetime.strptime(str(timestamp)[:19], "%Y-%m-%dT%H:%M:%S")
     except ValueError:
         return None
-    return (datetime.datetime.utcnow() - then).days
+    return (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - then).days
 
 
 # --------------------------------------------------------------- identity ---

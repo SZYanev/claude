@@ -320,6 +320,17 @@ class PlanAndGateTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertNotIn(fake.password, gates.render(result))
 
+    def test_only_runs_the_selected_gates(self):
+        root = make_repo(branch="feat/PROJ-6-tf")
+        write(root, "infra/main.tf", 'resource "null_resource" "a" {}\n')
+        original = gates.gate_terraform
+        gates.gate_terraform = lambda *args: self.fail("terraform gates reach the network and were not asked for")
+        try:
+            result = gates.run(config.load(root), only=["secrets", "dependencies"])
+        finally:
+            gates.gate_terraform = original
+        self.assertEqual(["secrets", "dependencies"], [gate["name"] for gate in result["gates"]])
+
     def test_clean_change_passes(self):
         root = make_repo(branch="feat/PROJ-4-docs")
         write(root, "docs/notes.md", "hello\n")

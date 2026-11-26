@@ -42,6 +42,8 @@ To see which hook fired for which persona in a real session: `CREW_HOOK_DEBUG=/t
 | A Terraform / Kubernetes / Docker rule | `lib/crew/rules_iac.py` |
 | A GitHub Actions rule | `lib/crew/rules_ci.py` |
 | A live cloud check | `lib/crew/cloudcheck.py` (posture checks in every scan) and `lib/crew/audit.py` (the deep environment audit) - read-only calls only; tests assert it |
+| A quality gate | `lib/crew/gates.py` (`deps.py` for the dependency gate) |
+| Read-only profile verification | `lib/crew/profilecheck.py` |
 | Work-item phases and gates | `lib/crew/workitem.py` |
 | A persona's behaviour | `agents/<name>.md` and the skills it preloads |
 | A workflow command | `skills/<name>/SKILL.md` (`disable-model-invocation: true`) |

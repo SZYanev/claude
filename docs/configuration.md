@@ -87,7 +87,7 @@ Health checks run through the Bash tool and therefore through the guard: they mu
 | `extra` | More gates: `{ "name": "contract tests", "run": "make contract-test", "cwd": ".", "timeout": 600 }` |
 | `skip` | Gate names to skip, for example `["node-test"]`. A skipped gate is reported as skipped, never as passed |
 
-Built-in gates, each run only when relevant files changed and the tool exists: `secrets`, `exposure`, `ci-hardening`, `controls` (weakened checks), `terraform-fmt`, `terraform-validate`, `tflint`, `terraform-plan`, `shellcheck`, `actionlint`, `zizmor`, `hadolint`, `helm-lint`, `node-lint` / `node-typecheck` / `node-test`, `ruff` or `python-compile`, `pytest` or `unittest`, `gofmt`, `go-vet`, `go-test`, `pre-commit`.
+Built-in gates, each run only when relevant files changed and the tool exists: `secrets`, `exposure`, `ci-hardening`, `controls` (weakened checks), `dependencies` (new or changed third-party code), `terraform-fmt`, `terraform-validate`, `tflint`, `terraform-plan`, `shellcheck`, `actionlint`, `zizmor`, `hadolint`, `helm-lint`, `node-lint` / `node-typecheck` / `node-test`, `ruff` or `python-compile`, `pytest` or `unittest`, `gofmt`, `go-vet`, `go-test`, `pre-commit`.
 
 ### `review`
 
@@ -115,6 +115,8 @@ Built-in gates, each run only when relevant files changed and the tool exists: `
 ## Read-only cloud access
 
 The guard checks commands; credentials decide what is possible. Set up a dedicated read-only role per account with the Terraform module in `templates/iam/architect-readonly/` (configuration reads allowed; secret values, data-plane reads, shells and privilege escalation explicitly denied), give it a named profile, and list that profile in `cloud.readOnlyProfiles`. `templates/iam/README.md` has the steps, including a matching Kubernetes role without access to Secrets.
+
+Then prove it: `crew verify-profile` simulates what the role behind each read-only profile may do and fails if it can change anything, read a secret or open a shell. The guard refuses a profile that failed. `crew doctor` shows the last result and warns when it is older than seven days or was never run; `crew doctor --verify-cloud` refreshes it.
 
 Until a read-only profile is configured, `crew doctor` reports it as a warning: the personas are limited by command checks only.
 

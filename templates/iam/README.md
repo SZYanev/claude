@@ -55,6 +55,14 @@ rules:
 
 Secrets are deliberately absent, and so are `pods/exec`, `pods/portforward` and `pods/log`. List the kube contexts that use this role in `cloud.readOnlyKubeContexts`.
 
+## Verify it
+
+```bash
+crew verify-profile nonprod-readonly
+```
+
+This simulates about forty actions against the role - creating and deleting resources, passing roles, reading secrets, opening shells, reading data - and fails if any that matter is allowed. The module grants the role permission to simulate its own policies, nothing else. Run it after creating the role and whenever its policies change; `crew doctor` reminds you when the last check is more than a week old.
+
 ## Keep it honest
 
 - AWS re-versions its managed policies; re-run `aws iam simulate-principal-policy` against the deny list when they change.

@@ -5,7 +5,7 @@ packages: the hooks run on every tool call on whatever interpreter the
 consuming machine happens to have.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 PERSONAS = ("architect", "engineer", "reviewer", "sentinel")
 # Personas that may never change source code, git history or cloud resources.

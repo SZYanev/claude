@@ -51,6 +51,7 @@ crew gates --with-plan     # also terraform plan for the configured roots
 
 - `fail` - fix it. `warn` - explain it in the implementation log. `skip` - a tool is missing; say what was not checked.
 - The `controls` gate lists changes that weaken checks (suppression comments, skipped tests, scanner or pipeline configuration). Each one needs a written justification; expect the reviewer to challenge it.
+- The `dependencies` gate lists every package, Terraform module, action and base image the change adds. It fails on unpinned versions and stale lockfiles. Anything marked "not in the approved plan" is yours to explain in the implementation log - or to remove.
 - Run the project's own checks too if the gates do not cover them (the README, Makefile, package scripts and pipeline definitions say what the pipeline will run).
 
 ## Infrastructure as code

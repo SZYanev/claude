@@ -49,7 +49,7 @@ flowchart TB
 | | **Secrets in commands and external tools** - literal credentials on a command line, or in a call to an external (MCP) tool | command line: deny for personas, ask for you; external tool: deny |
 | | **Secret-bearing files** - `.env`, key files, state files, kubeconfigs, credential stores; ambiguous files (`*.pem`, `.npmrc`) are judged by content | deny for personas, ask for you |
 | | **Cloud** - every `aws`, `kubectl`, `helm`, `terraform`, `gcloud`, `az`, `pulumi`, `cdk`… command is classified (read, plan, data, secret, access, mutate, destroy) and judged against the caller's role | see [personas](personas.md) |
-| | **Read-only identity** - when read-only profiles are configured, a persona's cloud command must select one | deny |
+| | **Read-only identity** - when read-only profiles are configured, a persona's cloud command must select one; a profile that failed `crew verify-profile` is refused | deny |
 | | **Git** - protected branches, force pushes, hook bypasses, discarding work, forced adds of ignored files, AI attribution in commits | deny for personas, ask for you |
 | | **GitHub** - merging and approving pull requests; opening one without a current review approval | deny for personas |
 | | **File ownership** - each role writes only its own files; guardrail files need a human | deny / ask |
@@ -58,13 +58,46 @@ flowchart TB
 | | **Post-edit checks** - syntax and format of the file just written (JSON, Python, shell, Terraform, workflows, Dockerfiles), fed back immediately | on |
 | `SubagentStop` | The engineer cannot hand back a change that contains credentials or tracks a secret file | block (capped) |
 | `SubagentStart` | Each persona starts with the resolved project context: paths, formats, read-only profiles | on |
-| `SessionStart` | Work-item and scan status; starts a background scan when the last one is stale | on |
+| `SessionStart` | Work-item and scan status; starts a background scan when the last one is stale; warns when cloud credentials or a profile outside the read-only list are exported in the shell | on |
 
 The guard never grants permission. It returns nothing, `ask` or `deny`; Claude Code's own permission system decides the rest. In a permission mode where nobody is prompted (`bypassPermissions`, `dontAsk`), an `ask` becomes `deny`.
 
 The guard **fails closed**. It is registered with `onFailure: "block"`: if the hook crashes, times out or Python is missing, the tool call is blocked. An unexpected error inside the guard degrades to asking you.
 
 Decisions are appended to `.crew/audit/` (who, which tool, a redacted summary, the rule) and security events to `.crew/reports/warnings.jsonl`. Both directories ignore themselves in git.
+
+## Is the read-only profile really read-only?
+
+A profile name in a list is a claim. `crew verify-profile` tests it: for every profile the project treats as read-only it resolves the role behind it and asks IAM to simulate about forty actions - creating, modifying and deleting resources, passing and assuming roles, reading secret values, opening shells, reading data.
+
+| Result | Means | Effect |
+|---|---|---|
+| ok | None of the probed actions is allowed | - |
+| warn | Only data-plane reads are allowed (objects, table items, log events) | Shown in `crew doctor` |
+| fail | Something can be changed, a secret read, or a shell opened - or the profile is a user or root, not a role | The guard refuses persona cloud commands that select this profile |
+| not verified | No session, or the role may not simulate itself | Shown in `crew doctor`; never treated as ok |
+
+Nothing is attempted for real: simulation evaluates policies without calling the services. It covers the role's identity policies and permission boundaries; organisation SCPs and resource policies are not part of it. Results are cached with the reports and go stale after seven days. Run it after creating or changing the role, and from time to time: AWS revises its managed policies.
+
+Independently of that, the session-start check looks at the environment Claude Code was started from. Exported access keys, or `AWS_PROFILE` set to something outside the read-only list, mean that any command naming no profile runs with those credentials - so it says so, by name and never by value.
+
+## New dependencies
+
+The `dependencies` quality gate compares dependency declarations on the branch with its merge base and reports what the change brings in:
+
+| Ecosystem | Read from | Fails when |
+|---|---|---|
+| npm | `package.json` (all dependency sections) | version is `*`, `latest` or a remote without a commit; the lockfile did not change |
+| Python | `requirements*.txt`, `constraints*.txt` | not pinned with `==` |
+| Go | `go.mod` | `go.sum` did not change |
+| Terraform | `module` blocks | registry module without an exact or bounded version; git source without `ref`, or on a moving branch |
+| GitHub Actions | `uses:` in workflows | third-party action not pinned to a commit SHA |
+| Containers | `FROM` in Dockerfiles | no tag, or `latest`, and no digest |
+| Others | `pyproject.toml`, `Pipfile`, `Cargo.toml`, `Gemfile`, `composer.json`, `pom.xml`, Gradle, `Chart.yaml` | the lockfile did not change; the manifest is flagged for the reviewer to read |
+
+With trivy installed, new packages are also checked against its vulnerability database and a high or critical advisory fails the gate. Without it, the gate says that the check did not run.
+
+A dependency that is new and not mentioned in the approved `plan.md` or `design.md` is marked "not in the approved plan". That does not fail the gate - it is the reviewer's call - but the engineer is not supposed to add dependencies the plan did not ask for, so it needs an answer.
 
 ## Scans
 
@@ -128,7 +161,7 @@ So the controls that must hold are placed where an agent cannot reach them:
 
 | Boundary | Do this |
 |---|---|
-| **Credentials** | Give personas a dedicated read-only role (`templates/iam/`) and list its profile in `cloud.readOnlyProfiles`. AWS's managed read-only policies still return data and some secrets; the module adds the explicit denies. Keep your own admin profiles out of the shell that starts Claude Code. |
+| **Credentials** | Give personas a dedicated read-only role (`templates/iam/`), list its profile in `cloud.readOnlyProfiles`, and prove it with `crew verify-profile`. AWS's managed read-only policies still return data and some secrets; the module adds the explicit denies. Keep your own admin profiles out of the shell that starts Claude Code. |
 | **Who can apply** | Only the pipeline's role can change an environment. No agent, and ideally no laptop, holds production write credentials. |
 | **Branch protection** | Required human reviews, required status checks, stale approvals dismissed on new commits, approval of the most recent push required, no direct or force pushes, no bypass for automation identities. The crew's local approval records are tamper-evident, not tamper-proof - this is the gate that cannot be forged. |
 | **Provider-side secret protection** | Turn on push protection and secret scanning at the Git host. |

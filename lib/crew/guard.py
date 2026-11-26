@@ -27,7 +27,7 @@ import os
 import re
 from typing import Any, Dict, List, NamedTuple, Optional
 
-from . import PERSONAS, READ_ONLY_PERSONAS, classify, secrets, shellparse, util, workitem
+from . import PERSONAS, READ_ONLY_PERSONAS, classify, profilecheck, secrets, shellparse, util, workitem
 from .config import Config
 
 Decision = NamedTuple("Decision", [("action", str), ("reason", str), ("rule", str)])
@@ -588,6 +588,11 @@ def _bash_decisions(command: str, persona: str, cfg: Config, cwd: str, temp_root
             wrong = sorted(p for p in parsed.profiles if p not in allowed_profiles)
             if wrong:
                 out.append(Decision("deny", "Profile %s is not on this project's read-only list. %s" % (", ".join(wrong), hint), "cloud-profile"))
+            for profile in sorted(parsed.profiles):
+                failed = profilecheck.cached_failure(cfg, profile)
+                if failed:
+                    out.append(Decision("deny", "The last verification showed this profile is not read-only. %s. Fix the role, then run "
+                                                "`crew verify-profile %s`." % (failed, profile), "cloud-profile-unverified"))
     if allowed_contexts and needs_context:
         wrong = sorted(c for c in parsed.kube_contexts if c not in allowed_contexts)
         if not parsed.kube_contexts or wrong:

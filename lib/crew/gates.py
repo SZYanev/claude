@@ -14,7 +14,7 @@ import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import scan, secrets, tfplan, util, workitem
+from . import deps, scan, secrets, tfplan, util, workitem
 from .config import Config
 
 Gate = Dict[str, Any]
@@ -101,6 +101,16 @@ def gate_controls(cfg: Config, files: List[str]) -> Gate:
     if removed_tests:
         parts.append("test files deleted: " + ", ".join(removed_tests[:12]))
     return _gate("controls", "warn" if parts else "pass", "\n".join(parts) + ("\nEach of these needs an explicit justification in the review." if parts else ""))
+
+
+def gate_dependencies(cfg: Config, files: List[str]) -> Gate:
+    """New third-party code: fail on what is wrong whatever the intent, show the rest to the reviewer."""
+    started = time.time()
+    found, notes = deps.new_dependencies(cfg, files)
+    if not found:
+        return _gate("dependencies", "pass", "", time.time() - started)
+    status = "fail" if any(deps.blocking(dep) for dep in found) else "warn"
+    return _gate("dependencies", status, deps.render(found, notes), time.time() - started)
 
 
 def gate_terraform(cfg: Config, files: List[str], with_plan: bool) -> List[Gate]:
@@ -251,13 +261,24 @@ def gate_extra(cfg: Config) -> List[Gate]:
 def run(cfg: Config, with_plan: bool = False, only: Optional[List[str]] = None) -> Dict[str, Any]:
     files = changed_files(cfg)
     skip = set(cfg.get("qualityGates", "skip", default=[]))
+    wanted = set(only or [])
+    # (gate families a producer can emit, producer). A producer whose families
+    # were not asked for does not run at all - some of them reach the network.
+    producers = (
+        (("secrets", "exposure", "ci-hardening"), lambda: gate_safeguard(cfg)),
+        (("controls",), lambda: [gate_controls(cfg, files)]),
+        (("dependencies",), lambda: [gate_dependencies(cfg, files)]),
+        (("terraform", "terraform-fmt", "terraform-validate", "tflint", "terraform-plan"), lambda: gate_terraform(cfg, files, with_plan)),
+        (("shellcheck", "actionlint", "zizmor", "hadolint", "helm-lint"), lambda: gate_files(cfg, files)),
+        (("node-lint", "node-typecheck", "node-type-check", "node-test", "ruff", "python-compile", "pytest", "unittest",
+          "gofmt", "go-vet", "go-test", "pre-commit"), lambda: gate_languages(cfg, files)),
+        (("extra",), lambda: gate_extra(cfg)),
+    )
     gates: List[Gate] = []
-    gates.extend(gate_safeguard(cfg))
-    gates.append(gate_controls(cfg, files))
-    gates.extend(gate_terraform(cfg, files, with_plan))
-    gates.extend(gate_files(cfg, files))
-    gates.extend(gate_languages(cfg, files))
-    gates.extend(gate_extra(cfg))
+    for families, produce in producers:
+        if wanted and not wanted.intersection(families):
+            continue
+        gates.extend(produce())
     kept = []
     for gate in gates:
         family = gate["name"].split(":", 1)[0]

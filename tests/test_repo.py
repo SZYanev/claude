@@ -11,7 +11,7 @@ from crew import PERSONAS, __version__, scan, secrets
 from crew.config import DEFAULTS
 
 STDLIB = frozenset((
-    "__future__", "argparse", "ast", "base64", "copy", "csv", "datetime", "fnmatch", "getpass", "hashlib", "io", "json",
+    "__future__", "argparse", "ast", "base64", "calendar", "copy", "csv", "datetime", "fnmatch", "getpass", "hashlib", "io", "json",
     "math", "os", "plistlib", "re", "shlex", "shutil", "stat", "subprocess", "sys", "tempfile", "time", "typing", "urllib",
 ))
 WORKFLOW_SKILLS = ("deliver", "design", "implement", "review", "pr", "safeguard", "audit", "init", "status")

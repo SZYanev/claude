@@ -70,7 +70,8 @@ Anything that matters for safety is in the second half or outside the plugin alt
 | `lib/crew/audit.py` | The read-only audit of a live environment: identity, network, storage, logging, with an inventory of what was examined |
 | `lib/crew/workitem.py` | Work-item layout, derived phases, content-bound approvals |
 | `lib/crew/tickets.py` | Jira and GitHub intake, normalisation, readiness check |
-| `lib/crew/gates.py`, `tfplan.py` | Quality gates; Terraform plan summaries by address |
+| `lib/crew/gates.py`, `tfplan.py`, `deps.py` | Quality gates; Terraform plan summaries by address; the dependency gate |
+| `lib/crew/profilecheck.py` | Verification that a read-only profile is read-only (IAM policy simulation); credentials exported in the shell |
 | `lib/crew/project.py`, `schedule.py` | `init`, `doctor`, runtime install; monitor and schedulers |
 | `templates/` | Work-item documents, project bootstrap files, CI workflow, IAM role |
 

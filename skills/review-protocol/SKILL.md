@@ -62,6 +62,7 @@ Then run the tests that cover the change, and the verification commands the plan
   ```
 - The `controls` gate lists weakened checks: suppression comments, skipped or deleted tests, scanner, linter and pipeline configuration changes. Every entry needs a justification you accept; otherwise it is a major finding.
 - For infrastructure: resources changed that the ticket does not touch are regressions until explained.
+- The `dependencies` gate lists new third-party code. For each entry ask: does the plan call for it, is it pinned to something immutable, who maintains it, and does something already in the project do the job? An unexplained dependency is a major finding.
 
 ## 6. Audit the infrastructure change
 

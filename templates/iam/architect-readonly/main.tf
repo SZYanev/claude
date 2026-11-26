@@ -165,6 +165,8 @@ locals {
 
 data "aws_partition" "current" {}
 
+data "aws_caller_identity" "current" {}
+
 data "aws_iam_policy_document" "trust" {
   statement {
     sid     = "AssumeFromNamedPrincipals"
@@ -235,6 +237,23 @@ resource "aws_iam_role_policy_attachment" "view_only" {
 resource "aws_iam_role_policy_attachment" "security_audit" {
   role       = aws_iam_role.readonly.name
   policy_arn = "arn:${data.aws_partition.current.partition}:iam::aws:policy/SecurityAudit"
+}
+
+# Lets `crew verify-profile` prove the role is read-only: it may look up and
+# simulate its own policies, and nothing else.
+data "aws_iam_policy_document" "self_verification" {
+  statement {
+    sid       = "SimulateOwnPermissions"
+    effect    = "Allow"
+    actions   = ["iam:GetRole", "iam:SimulatePrincipalPolicy"]
+    resources = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.role_name}"]
+  }
+}
+
+resource "aws_iam_role_policy" "self_verification" {
+  name   = "${var.role_name}-self-verification"
+  role   = aws_iam_role.readonly.id
+  policy = data.aws_iam_policy_document.self_verification.json
 }
 
 resource "aws_iam_role_policy" "deny" {

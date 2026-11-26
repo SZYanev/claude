@@ -140,8 +140,12 @@ def sub_blocks(body: str, name: str) -> List[str]:
 
 
 def attr(body: str, key: str) -> Optional[str]:
-    """Raw value of `key = value` at any depth of the block (first match), or None."""
-    match = re.search(r"(?m)^[ \t]*%s[ \t]*=[ \t]*(.+?)[ \t]*(?:#.*|//.*)?$" % re.escape(key), body)
+    """Raw value of `key = value` at any depth of the block (first match), or None.
+
+    A quoted value is read whole before a trailing comment is looked for: URLs
+    contain `//` and `#`.
+    """
+    match = re.search(r'(?m)^[ \t]*%s[ \t]*=[ \t]*("(?:[^"\\\n]|\\.)*"|.+?)[ \t]*(?:#.*|//.*)?$' % re.escape(key), body)
     return match.group(1).strip() if match else None
 
 

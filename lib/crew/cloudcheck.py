@@ -217,7 +217,7 @@ def _age_days(timestamp: str) -> Optional[int]:
         then = datetime.datetime.strptime(timestamp[:19], "%Y-%m-%dT%H:%M:%S")
     except ValueError:
         return None
-    return (datetime.datetime.utcnow() - then).days
+    return (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - then).days
 
 
 def run(profile: str = "", regions: Optional[List[str]] = None, runner: Optional[Runner] = None) -> Tuple[List[Finding], List[str]]:

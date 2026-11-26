@@ -295,13 +295,16 @@ def _spawn_background_scan(cfg: config.Config) -> bool:
     if not scan.is_stale(cfg):
         return False
     crew_bin = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bin", "crew")
+    launcher = ("import subprocess, sys; subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, "
+                "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)")
+    command = [sys.executable, crew_bin, "scan", "--quick", "--quiet", "--if-stale", "--root", cfg.root]
     try:
-        subprocess.Popen(
-            [sys.executable, crew_bin, "scan", "--quick", "--quiet", "--if-stale", "--root", cfg.root],
-            cwd=cfg.root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            start_new_session=True)
-        return True
-    except OSError:
+        # The launcher starts the scan and exits at once; waiting for it leaves no
+        # child of this process behind, and the scan carries on by itself.
+        done = subprocess.run([sys.executable, "-c", launcher] + command, cwd=cfg.root, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        return done.returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -332,9 +335,16 @@ def session_start(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 lines.append("crew safeguard: the last scan is older than the configured interval; a quick scan is running in the background.")
         except Exception:
             pass
+    from . import profilecheck
+    exposed = profilecheck.ambient_credentials(cfg)
+    for warning in exposed:
+        lines.append("crew warning: " + warning)
     if not lines:
         return None
-    return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(lines)}}
+    output: Dict[str, Any] = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(lines)}}
+    if exposed:
+        output["systemMessage"] = "crew: " + " ".join(exposed)
+    return output
 
 
 # ---------------------------------------------------------- SubagentStart ---

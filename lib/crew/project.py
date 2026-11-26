@@ -195,7 +195,41 @@ def init(root: str, force: bool = False, git_hooks: bool = False, pre_commit: bo
     return actions
 
 
-def doctor(cfg: config.Config) -> List[Dict[str, Any]]:
+def profile_checks(cfg: config.Config, verify_cloud: bool = False) -> List[Dict[str, Any]]:
+    """Doctor checks about cloud identity: what is exported in the shell, and whether "read-only" was proven."""
+    out: List[Dict[str, Any]] = []
+
+    def add(check: str, status: str, detail: str = "", fix: str = "") -> None:
+        out.append({"check": check, "status": status, "detail": detail, "fix": fix})
+
+    from . import profilecheck
+    profiles = cfg.get("cloud", "readOnlyProfiles", default=[])
+    for warning in profilecheck.ambient_credentials(cfg):
+        add("credentials in this shell", "warn", warning, "start Claude Code from a shell without exported cloud credentials")
+    if profiles:
+        add("read-only cloud profiles", "ok", ", ".join(profiles))
+        if verify_cloud:
+            results = [profilecheck.verify(name) for name in profilecheck.profiles_to_check(cfg)]
+            profilecheck.save(cfg, results)
+        cache = profilecheck.load_cache(cfg)
+        for name in profilecheck.profiles_to_check(cfg):
+            entry = cache.get(name)
+            if not isinstance(entry, dict):
+                add("verified read-only: " + name, "warn", "never verified - the profile is only assumed to be read-only", "crew verify-profile")
+                continue
+            age = profilecheck.age_days(entry)
+            status = {"ok": "ok", "warn": "warn", "fail": "fail"}.get(str(entry.get("status")), "warn")
+            detail = profilecheck.describe(entry).split(": ", 1)[-1]
+            if status == "ok" and age is not None and age > profilecheck.STALE_DAYS:
+                status, detail = "warn", "last verified %d days ago" % age
+            add("verified read-only: " + name, status, detail, "" if status == "ok" else "fix the role, then `crew verify-profile %s`" % name)
+    else:
+        add("read-only cloud profiles", "warn", "none configured: personas are limited by command checks only",
+            "create a read-only role (templates/iam) and list its profile in cloud.readOnlyProfiles")
+    return out
+
+
+def doctor(cfg: config.Config, verify_cloud: bool = False) -> List[Dict[str, Any]]:
     """Each check: {check, status: ok|warn|fail, detail, fix}."""
     root = cfg.root
     out: List[Dict[str, Any]] = []
@@ -218,8 +252,11 @@ def doctor(cfg: config.Config) -> List[Dict[str, Any]]:
         add("tool: " + binary, "ok" if found else ("fail" if required else "warn"), why if found else "%s - not installed" % why, "" if found else hint)
 
     if util.which("gh"):
-        rc, _, err = util.run(["gh", "auth", "status"], cwd=root, timeout=20)
-        add("GitHub auth", "ok" if rc == 0 else "warn", "" if rc == 0 else util.truncate(err, 120), "gh auth login")
+        rc, _, err = util.run(["gh", "auth", "status"], cwd=root, timeout=10)
+        if rc == 124:
+            add("GitHub auth", "warn", "could not check - GitHub did not answer within 10 seconds", "check the network or VPN, then `gh auth status`")
+        else:
+            add("GitHub auth", "ok" if rc == 0 else "warn", "" if rc == 0 else util.truncate(err, 120), "gh auth login")
     tracker = cfg.get("tracker", "type", default="auto")
     if tracker in ("auto", "jira"):
         base = cfg.get("tracker", "jiraBaseUrl", default="") or os.environ.get("JIRA_BASE_URL", "")
@@ -231,12 +268,7 @@ def doctor(cfg: config.Config) -> List[Dict[str, Any]]:
             add("Jira access", "warn" if tracker == "auto" else "fail", "missing: " + ", ".join(missing),
                 "set them, or connect the Atlassian MCP server and let the session fetch tickets through it")
 
-    profiles = cfg.get("cloud", "readOnlyProfiles", default=[])
-    if profiles:
-        add("read-only cloud profiles", "ok", ", ".join(profiles))
-    else:
-        add("read-only cloud profiles", "warn", "none configured: personas are limited by command checks only",
-            "create a read-only role (templates/iam) and list its profile in cloud.readOnlyProfiles")
+    out.extend(profile_checks(cfg, verify_cloud))
 
     if in_git:
         hooks_dir = util.git(["rev-parse", "--git-path", "hooks"], cwd=root) or ".git/hooks"

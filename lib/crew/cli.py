@@ -248,9 +248,27 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify_profile(args: argparse.Namespace) -> int:
+    from . import profilecheck
+    cfg = _cfg(args)
+    names = args.profiles or profilecheck.profiles_to_check(cfg)
+    if not names:
+        sys.stderr.write("crew verify-profile: no profile given and none configured (cloud.readOnlyProfiles, environments[].awsProfile)\n")
+        return 2
+    results = [profilecheck.verify(name) for name in names]
+    if cfg.exists:
+        profilecheck.save(cfg, results)
+    if args.json:
+        _print_json(results)
+    else:
+        for result in results:
+            sys.stdout.write("[%s] %s\n" % ({"ok": " ok ", "warn": "WARN", "fail": "FAIL"}.get(result["status"], " ?? "), profilecheck.describe(result)))
+    return 1 if any(result["status"] == "fail" for result in results) else 0
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     from . import project
-    checks = project.doctor(_cfg(args))
+    checks = project.doctor(_cfg(args), verify_cloud=args.verify_cloud)
     if args.json:
         _print_json(checks)
     else:
@@ -414,6 +432,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--print-sandbox-settings", action="store_true", help="print optional sandbox hardening settings and exit")
 
     p = add("doctor", cmd_doctor, "check tools, credentials and guardrail coverage")
+    p.add_argument("--verify-cloud", action="store_true", help="also re-verify that the read-only profiles are read-only")
+    p.add_argument("--json", action="store_true")
+
+    p = add("verify-profile", cmd_verify_profile, "prove a cloud profile is read-only by simulating what its role may do")
+    p.add_argument("profiles", nargs="*", help="profiles to check (default: every profile the project treats as read-only)")
     p.add_argument("--json", action="store_true")
 
     p = add("schedule", cmd_schedule, "manage the scheduled scan for this project")
