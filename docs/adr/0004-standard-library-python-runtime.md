@@ -18,7 +18,7 @@ The hooks run on every matched tool call, on any machine where the plugin is ins
 
 1. Bash and `jq` scripts.
 2. Python with third-party packages.
-3. Python, standard library only, Python 3.8+, one `crew` entry point.
+3. Python, standard library only, Python 3.9+, one `crew` entry point.
 4. A compiled binary.
 
 ## Decision outcome

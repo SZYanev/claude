@@ -40,13 +40,13 @@ jobs:
       issues: write
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Check out the crew scanner
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ vars.CREW_PLUGIN_REPO }}
           ref: ${{ vars.CREW_PLUGIN_REF }}
@@ -65,7 +65,7 @@ jobs:
       - name: Upload findings to code scanning
         if: always() && hashFiles('.crew-plugin/bin/crew') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ runner.temp }}/crew/latest.sarif
           category: crew-safeguard

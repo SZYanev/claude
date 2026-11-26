@@ -13,6 +13,7 @@ Notable changes to the plugin. Versions follow [semantic versioning](https://sem
 
 ### Changed
 
+- The minimum Python version is now 3.9, the oldest one the test suite actually runs on. CI covers 3.9, 3.10 and 3.14.
 - `crew gates --only` runs only the selected gates instead of running everything and filtering the output.
 - `crew doctor` gives up on the GitHub login check after 10 seconds and says so, instead of hanging on a slow network.
 

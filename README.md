@@ -121,7 +121,7 @@ The personas use these, and so can you, from any terminal inside a Claude Code s
 
 ## Getting started
 
-You need Python 3.8+, git and the GitHub CLI. Everything else (terraform, tflint, trivy, gitleaks, shellcheck, actionlint and so on) is used when it's installed and reported as skipped when it isn't.
+You need Python 3.9+, git and the GitHub CLI. Everything else (terraform, tflint, trivy, gitleaks, shellcheck, actionlint and so on) is used when it's installed and reported as skipped when it isn't.
 
 ```text
 /plugin marketplace add SZYanev/claude

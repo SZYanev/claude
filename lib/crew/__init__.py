@@ -1,6 +1,6 @@
 """crew - guardrails and workflow runtime for the crew Claude Code plugin.
 
-Standard library only, Python 3.8+. Nothing here may import third-party
+Standard library only, Python 3.9+. Nothing here may import third-party
 packages: the hooks run on every tool call on whatever interpreter the
 consuming machine happens to have.
 """

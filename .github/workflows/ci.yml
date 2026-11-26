@@ -15,18 +15,22 @@ concurrency:
 jobs:
   test:
     name: Tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.8", "3.12"]
+        include:
+          # 3.9 is the oldest supported version; newer runner images no longer ship it.
+          - { python: "3.9", os: ubuntu-24.04 }
+          - { python: "3.10", os: ubuntu-latest }
+          - { python: "3.14", os: ubuntu-latest }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Git identity for the test repositories
@@ -35,14 +39,14 @@ jobs:
           git config --global user.name "ci"
           git config --global init.defaultBranch main
       - name: Unit tests
-        run: python -W error::ResourceWarning -m unittest discover -s tests -t .
+        run: python -W error::ResourceWarning -W error::DeprecationWarning -m unittest discover -s tests -t .
 
   checks:
     name: Lint and self-scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false

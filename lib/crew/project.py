@@ -237,7 +237,7 @@ def doctor(cfg: config.Config, verify_cloud: bool = False) -> List[Dict[str, Any
     def add(check: str, status: str, detail: str = "", fix: str = "") -> None:
         out.append({"check": check, "status": status, "detail": detail, "fix": fix})
 
-    add("python", "ok" if sys.version_info >= (3, 8) else "fail", "%d.%d.%d" % sys.version_info[:3], "Python 3.8+ is required")
+    add("python", "ok" if sys.version_info >= (3, 9) else "fail", "%d.%d.%d" % sys.version_info[:3], "Python 3.9+ is required")
     in_git = util.git(["rev-parse", "--git-dir"], cwd=root) is not None
     add("git repository", "ok" if in_git else "fail", root, "run inside a git repository")
     if not cfg.exists:
