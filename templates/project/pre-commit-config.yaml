@@ -1,0 +1,53 @@
+# Commit-time checks. Install once per clone:  pre-commit install
+#
+# Every `rev` below is a release tag so the file is readable. Before relying on
+# it, run `pre-commit autoupdate --freeze` to replace the tags with immutable
+# commit SHAs - a tag can be moved, a SHA cannot.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-json
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+        exclude: (^|/)templates/
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: no-commit-to-branch
+        args: [--branch, main, --branch, master]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.2
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.96.2
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_validate
+      - id: terraform_tflint
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.7
+    hooks:
+      - id: actionlint
+
+  # The crew scanner: secrets, exposed infrastructure, workflow hardening.
+  # Needs the runtime installed by `crew init --git-hooks`.
+  - repo: local
+    hooks:
+      - id: crew-safeguard
+        name: crew safeguard (staged changes)
+        entry: sh -c 'CREW="${CREW_BIN:-$HOME/.crew/runtime/bin/crew}"; [ -f "$CREW" ] || { echo "crew runtime missing - skipped"; exit 0; }; exec python3 "$CREW" scan --staged --strict --quiet'
+        language: system
+        pass_filenames: false
+        always_run: true

@@ -1,0 +1,51 @@
+{
+  "tracker": {
+    "type": "auto",
+    "jiraBaseUrl": "",
+    "jiraAcceptanceField": "",
+    "githubRepo": ""
+  },
+  "git": {
+    "defaultBranch": "main",
+    "protectedBranches": ["main", "master", "develop", "production", "prod", "release/*"],
+    "branchFormat": "{type}/{ticket}-{slug}",
+    "commitFormat": "{type}({ticket}): {summary}",
+    "aiAttribution": false,
+    "draftPr": false
+  },
+  "paths": {
+    "workDir": ".crew/work",
+    "adrDir": "docs/adr",
+    "reportsDir": ".crew/reports"
+  },
+  "cloud": {
+    "provider": "aws",
+    "readOnlyProfiles": [],
+    "readOnlyKubeContexts": [],
+    "engineerMutations": "deny",
+    "mainSession": "ask"
+  },
+  "environments": [],
+  "qualityGates": {
+    "skip": [],
+    "extra": [],
+    "terraformRoots": []
+  },
+  "review": {
+    "maxRounds": 3
+  },
+  "safeguards": {
+    "secrets": "deny",
+    "sensitiveFiles": "ask",
+    "prompt": "block",
+    "intervalHours": 24,
+    "failOn": "high",
+    "exclude": [],
+    "sensitiveFilePatterns": [],
+    "sensitiveFileAllow": [],
+    "liveCloudChecks": false,
+    "liveCloudProfile": "",
+    "liveCloudRegions": [],
+    "audit": true
+  }
+}

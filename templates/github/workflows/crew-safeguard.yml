@@ -1,0 +1,91 @@
+# Scheduled and pull-request safeguard scan: secrets, exposed infrastructure,
+# workflow hardening. Installed by `crew init --ci`.
+#
+# The scan is a plain Python script with no dependencies - no agent runs here.
+# It runs in strict mode: inline allow markers are ignored, because anything
+# that can edit a file can add one. Accept a finding deliberately in
+# .crew/baseline.json (reason + expiry), reviewed like any other change.
+#
+# Setup:
+#   1. Repository variable CREW_PLUGIN_REPO = owner/repo of the crew plugin
+#      (and CREW_PLUGIN_REF = a tag or commit SHA to pin it).
+#   2. If that repository is private, add a read-only token as the secret
+#      CREW_PLUGIN_TOKEN.
+#   3. SARIF upload needs GitHub code scanning (free for public repositories,
+#      GitHub Code Security for private ones). Without it the upload step is
+#      skipped and the job summary plus the issue are the report.
+name: crew safeguard
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crew-safeguard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Safeguard scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      issues: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the crew scanner
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.CREW_PLUGIN_REPO }}
+          ref: ${{ vars.CREW_PLUGIN_REF }}
+          token: ${{ secrets.CREW_PLUGIN_TOKEN || github.token }}
+          path: .crew-plugin
+          persist-credentials: false
+
+      - name: Run the scan
+        id: scan
+        run: |
+          set +e
+          python3 .crew-plugin/bin/crew scan --strict --no-external --report-dir "$RUNNER_TEMP/crew"
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/crew/latest.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload findings to code scanning
+        if: always() && hashFiles('.crew-plugin/bin/crew') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ runner.temp }}/crew/latest.sarif
+          category: crew-safeguard
+
+      - name: Open or update the tracking issue
+        if: steps.scan.outputs.status != '0' && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/crew/latest.md
+        run: |
+          title="crew safeguard: open findings"
+          number="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$REPORT"
+          else
+            gh issue create --title "$title" --body-file "$REPORT"
+          fi
+
+      - name: Fail when findings are at or above the threshold
+        if: steps.scan.outputs.status != '0'
+        run: |
+          echo "::error::The safeguard scan found problems at or above the configured severity. See the job summary."
+          exit 1

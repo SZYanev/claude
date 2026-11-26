@@ -1,0 +1,14 @@
+{
+  "name": "crew-marketplace",
+  "description": "The crew plugin: architect, engineer and reviewer personas with guardrails and safeguard scans.",
+  "owner": {
+    "name": "SZYanev"
+  },
+  "plugins": [
+    {
+      "name": "crew",
+      "source": "./",
+      "description": "Architect, engineer and reviewer personas with guardrails and scheduled safeguard scans."
+    }
+  ]
+}

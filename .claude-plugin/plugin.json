@@ -1,0 +1,11 @@
+{
+  "name": "crew",
+  "displayName": "Crew",
+  "version": "0.1.0",
+  "description": "A delivery crew for infrastructure and software work: an architect who designs with read-only cloud access, an engineer who implements on a branch, an independent reviewer, and guardrails that keep secrets, credentials and exposed environments out of your repositories.",
+  "author": { "name": "SZYanev" },
+  "homepage": "https://github.com/SZYanev/claude",
+  "repository": "https://github.com/SZYanev/claude",
+  "license": "Apache-2.0",
+  "keywords": ["architecture", "devops", "terraform", "code-review", "security", "guardrails", "jira", "github", "workflow"]
+}

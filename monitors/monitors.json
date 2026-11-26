@@ -1,0 +1,8 @@
+[
+  {
+    "name": "safeguard",
+    "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/bin/crew\" monitor",
+    "description": "crew safeguard: rescans the project when the last scan is older than the configured interval and reports new findings",
+    "when": "always"
+  }
+]
